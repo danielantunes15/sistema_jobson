@@ -11,17 +11,20 @@ import threading
 from datetime import datetime, timedelta
 from flask import Flask, render_template, request, jsonify, session, send_file
 
-app = Flask(__name__)
-app.secret_key = 'chave_segura_auditor_docs'
+# --- MUDANÇA AQUI: Configura para ler HTML e CSS da pasta atual ('.') ---
+app = Flask(__name__, template_folder='.', static_folder='.', static_url_path='')
 
+app.secret_key = 'chave_segura_jobinho'
+
+# Define caminhos absolutos
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DOWNLOAD_FOLDER = os.path.join(BASE_DIR, 'static', 'downloads')
+# Agora a pasta downloads fica na raiz, junto com os arquivos
+DOWNLOAD_FOLDER = os.path.join(BASE_DIR, 'downloads')
 
 if not os.path.exists(DOWNLOAD_FOLDER):
     os.makedirs(DOWNLOAD_FOLDER)
 
 # --- VARIÁVEIS GLOBAIS DE PROGRESSO ---
-# Armazena o estado atual para o Front-end consultar
 estado_processo = {
     'rodando': False,
     'total': 0,
@@ -71,7 +74,7 @@ def validar_conteudo_pdf(filepath, texto_alvo):
         return False
     return False
 
-# --- FUNÇÃO QUE RODA EM SEGUNDO PLANO ---
+# --- WORKER (RODA EM SEGUNDO PLANO) ---
 def worker_processamento(imap_server, email_user, email_pass, termo_busca, d_ini, d_fim):
     global estado_processo
     
@@ -81,7 +84,7 @@ def worker_processamento(imap_server, email_user, email_pass, termo_busca, d_ini
         mail.select("inbox")
 
         criterio = f'(SINCE {d_ini} BEFORE {d_fim})'
-        estado_processo['mensagem'] = "Buscando lista de e-mails..."
+        estado_processo['mensagem'] = "Escaneando e-mails..."
         
         status, messages = mail.search(None, criterio)
         email_ids = messages[0].split()
@@ -96,11 +99,11 @@ def worker_processamento(imap_server, email_user, email_pass, termo_busca, d_ini
             return
 
         for index, num in enumerate(email_ids):
-            # Atualiza progresso
             estado_processo['atual'] = index + 1
-            estado_processo['mensagem'] = f"Processando {index+1} de {total_emails}..."
+            estado_processo['mensagem'] = f"Lendo {index+1} de {total_emails}..."
             
             try:
+                # Fetch leve
                 _, data = mail.fetch(num, "(RFC822)")
                 if not data or data[0] is None: continue
 
@@ -142,10 +145,10 @@ def worker_processamento(imap_server, email_user, email_pass, termo_busca, d_ini
                                     "arquivo": fname_limpo,
                                     "status": status_doc,
                                     "classe": classe_css,
-                                    "link": f"/static/downloads/{nome_final}"
+                                    # Link direto para a pasta downloads na raiz
+                                    "link": f"downloads/{nome_final}"
                                 })
-            except Exception as e:
-                print(f"Erro no email {num}: {e}")
+            except Exception:
                 continue
 
         mail.logout()
@@ -178,7 +181,6 @@ def login():
 
 @app.route('/api/executar', methods=['POST'])
 def executar_bot():
-    """Inicia a thread e retorna IMEDIATAMENTE para não travar o navegador."""
     if 'email' not in session:
         return jsonify({"success": False, "error": "Sessão expirada."})
     
@@ -187,61 +189,52 @@ def executar_bot():
 
     limpar_pasta_downloads()
     
-    # Reseta variaveis globais
     estado_processo['rodando'] = True
     estado_processo['total'] = 0
     estado_processo['atual'] = 0
     estado_processo['resultados'] = []
     estado_processo['erro'] = None
-    estado_processo['mensagem'] = "Iniciando..."
+    estado_processo['mensagem'] = "Iniciando Jobinho..."
 
     config = request.json
-    imap_server = config.get('imap_server', 'imap.gmail.com')
-    termo_busca = config.get('termo_busca', '').strip()
+    imap = config.get('imap_server', 'imap.gmail.com')
+    busca = config.get('termo_busca', '').strip()
     
-    # Prepara datas
     try:
         d_ini_obj = datetime.strptime(config.get('data_inicio'), "%Y-%m-%d")
         d_fim_obj = datetime.strptime(config.get('data_fim'), "%Y-%m-%d")
-        d_fim_real = d_fim_obj + timedelta(days=1) # Correção IMAP
+        d_fim_real = d_fim_obj + timedelta(days=1)
         
         d_ini = d_ini_obj.strftime("%d-%b-%Y")
         d_fim = d_fim_real.strftime("%d-%b-%Y")
     except:
         return jsonify({"success": False, "error": "Datas inválidas"})
 
-    # Inicia Thread em Background
     thread = threading.Thread(target=worker_processamento, args=(
-        imap_server, 
-        session['email'], 
-        session['password'], 
-        termo_busca, 
-        d_ini, 
-        d_fim
+        imap, session['email'], session['password'], busca, d_ini, d_fim
     ))
     thread.start()
 
-    return jsonify({"success": True, "message": "Processo iniciado em background"})
+    return jsonify({"success": True})
 
 @app.route('/api/progresso', methods=['GET'])
 def checar_progresso():
-    """Rota que o frontend chama a cada 1 segundo."""
     return jsonify(estado_processo)
 
 @app.route('/api/baixar_zip')
 def baixar_zip():
-    zip_filename = "documentos_auditados.zip"
-    zip_path = os.path.join(DOWNLOAD_FOLDER, zip_filename)
+    zip_name = "jobinho_arquivos.zip"
+    zip_path = os.path.join(DOWNLOAD_FOLDER, zip_name)
     
     with zipfile.ZipFile(zip_path, 'w') as zipf:
-        arquivos = 0
+        count = 0
         for root, dirs, files in os.walk(DOWNLOAD_FOLDER):
             for file in files:
-                if file != zip_filename:
+                if file != zip_name:
                     zipf.write(os.path.join(root, file), file)
-                    arquivos += 1
+                    count += 1
     
-    if arquivos == 0:
+    if count == 0:
         return "Nenhum arquivo encontrado.", 404
 
     return send_file(zip_path, as_attachment=True)

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JOBINHO EMAIL | Automação</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div id="view-login" class="full-screen-center">
+        <div class="card-login">
+            <div class="logo-area">
+                <i class="fa-solid fa-robot"></i>
+                <h1>JOBINHO EMAIL</h1>
+            </div>
+            <p class="subtitle">Automação de Boletos e Notas Fiscais</p>
+            <div class="form-group">
+                <label>E-mail (Gmail)</label>
+                <input type="email" id="email" value="jobson.viana@bahiaetanol.com.br">
+            </div>
+            <div class="form-group">
+                <label>Senha de App</label>
+                <input type="password" id="senha" placeholder="•••• •••• •••• ••••">
+            </div>
+            <button class="btn-primary" onclick="fazerLogin()">Entrar no Sistema <i class="fa-solid fa-arrow-right"></i></button>
+        </div>
+    </div>
+
+    <div id="view-app" class="app-layout hidden">
+        <aside class="sidebar">
+            <div class="brand"><i class="fa-solid fa-robot"></i> JOBINHO</div>
+            <nav>
+                <button class="nav-item active" onclick="trocarAba('dashboard')"><i class="fa-solid fa-chart-line"></i> Painel</button>
+                <button class="nav-item" onclick="trocarAba('config')"><i class="fa-solid fa-sliders"></i> Configurar</button>
+            </nav>
+            <div class="user-footer">
+                <div class="user-avatar"><i class="fa-solid fa-user"></i></div>
+                <div class="user-details"><span id="display-email">Usuário</span><small class="status-online">Online</small></div>
+                <button onclick="logout()" class="btn-icon"><i class="fa-solid fa-right-from-bracket"></i></button>
+            </div>
+        </aside>
+
+        <main class="content-area">
+            <div id="tab-config" class="tab-content hidden">
+                <header><h2>Configurações do Jobinho</h2><p>Defina os filtros de busca.</p></header>
+                <div class="card-config">
+                    <div class="row">
+                        <div class="form-group half">
+                            <label>Servidor</label>
+                            <input type="text" id="conf-imap" value="imap.gmail.com">
+                        </div>
+                        <div class="form-group half">
+                            <label>Filtro de Conteúdo</label>
+                            <div class="input-group-merged">
+                                <select id="tipo-busca" onchange="atualizarPlaceholder()">
+                                    <option value="cnpj">CNPJ</option>
+                                    <option value="cpf">CPF</option>
+                                    <option value="nome">Nome</option>
+                                </select>
+                                <input type="text" id="conf-texto" oninput="aplicarMascara(this)">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="form-group half"><label>Data Início</label><input type="date" id="conf-inicio"></div>
+                        <div class="form-group half"><label>Data Fim</label><input type="date" id="conf-fim"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tab-dashboard" class="tab-content active">
+                <header class="header-flex">
+                    <div><h2>Resultados</h2><p>Arquivos encontrados pelo Jobinho.</p></div>
+                    <div class="actions-header">
+                        <button class="btn-secondary" onclick="baixarZipGeral()" id="btn-zip" disabled><i class="fa-solid fa-file-zipper"></i> Baixar ZIP</button>
+                        <button class="btn-primary" onclick="executarRobo()" id="btn-run"><i class="fa-solid fa-play"></i> Iniciar Busca</button>
+                    </div>
+                </header>
+
+                <div id="area-progresso" class="progress-box hidden">
+                    <div class="progress-header">
+                        <span id="msg-progresso">Iniciando...</span>
+                        <span id="pct-progresso">0%</span>
+                    </div>
+                    <div class="progress-track">
+                        <div class="progress-fill" id="bar-fill" style="width: 0%;"></div>
+                    </div>
+                </div>
+
+                <div class="stats-bar">
+                    <div class="stat-item"><span class="label">Status</span><span class="value" id="status-text">Pronto</span></div>
+                    <div class="stat-item"><span class="label">Encontrados</span><span class="value" id="count-valid">0</span></div>
+                </div>
+
+                <div class="table-wrapper">
+                    <table>
+                        <thead><tr><th>Data</th><th>Assunto</th><th>Arquivo</th><th>Status</th><th>Ação</th></tr></thead>
+                        <tbody id="lista-resultados">
+                            <tr><td colspan="5" class="empty-state"><i class="fa-solid fa-robot"></i><p>Aguardando comando...</p></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
